@@ -1,0 +1,23 @@
+{
+  "name": "marble-run",
+  "version": "1.0.0",
+  "description": "A low-poly 3D marble run. Build a track from a tray of pieces, drop a marble, watch it roll. Puzzle levels with time-based stars, plus a Practice board (the original fixed track) for just watching it roll.",
+  "main": "audio.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BDubDesigns/marble-run.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/BDubDesigns/marble-run/issues"
+  },
+  "homepage": "https://github.com/BDubDesigns/marble-run#readme",
+  "devDependencies": {
+    "playwright": "^1.65.2"
+  }
+}

@@ -83,12 +83,107 @@ marbles run, marbles saved, last run time, best run time. Big DROP button
 (and tapping the gate works too). Small RESET button for the counters.
 Best time and counters persist in localStorage.
 
+## Standing rule: SSOT and modular, no magic numbers (Brandon, Dec 1)
+
+Single source of truth: each fact lives in exactly one canonical
+place. Level data in levels.js, piece definitions in pieces.js, tuning
+constants in config.js. No duplicated literals across files, no number
+that appears in two places. Modular: sim, rendering, levels, pieces,
+and UI stay separate. Adding a level is adding data, not touching the
+sim. No magic numbers or hardcoded values that should be data: every
+threshold, size, speed, and count is a named constant or a data field.
+If a literal is found buried in the sim or the UI that belongs in
+data, it moves before the slice ships.
+
+Module map:
+- `config.js` — tuning constants and the palette. The palette is the
+  one canonical set of colors: game.js applies it as CSS variables on
+  :root at startup, so the stylesheet and the 3D scene read the same
+  values. `css()` derives '#rrggbb' strings from the numbers, so each
+  color is still written exactly once.
+- `pieces.js` — piece definitions (ports, colors, path shapes) and the
+  path geometry they are built from: the segment DSL, arc/line
+  expansion, uniform resampling, the Catmull-Rom sampler, and the
+  grid/port helpers. Piece path functions take the cell size as a
+  parameter (derived half-cell, never a hardcoded 0.5), so a level
+  with a different cell size still gets correct geometry.
+- `levels.js` — level data and the Practice board, plus validation.
+  `validateLevel` throws on any inconsistency (bad ports, broken
+  continuity, empty tray, unordered star thresholds), so bad data
+  fails loudly at load and can never silently run.
+- `sim.js` — the deterministic sim. Pure math, no THREE, no DOM. Only
+  ever sees a list of [x, y] points: the chain walk (fixed start +
+  placed pieces + fixed end), the fixed-step stepper, the headless
+  reference run, the ballistic fall, and star scoring.
+- `render.js` — the Three.js scene: renderer, board, slab geometry,
+  gate, catcher, planks, grid overlay, marble, particles, clouds.
+  Knows nothing about levels or the sim except through the points and
+  colors it is handed.
+- `audio.js` — all synthesized sounds and haptics.
+- `ui.js` — the DOM layer: HUD, mode tabs, tray, overlays, toasts.
+  Knows nothing about the sim or the scene; game.js calls its methods
+  and it calls back through handlers.
+- `game.js` — the orchestrator: state machine, layout, save,
+  animation loop, pointer handling. Wires the modules together and
+  never hardcodes a level, a piece, or a tuning number.
+- `index.html` — markup and stylesheet only, plus the module script
+  tag. The stylesheet reads the palette through CSS variables
+  (`--c-sky`, `--c-ink`, ...), never its own color literals.
+
+## Level data format (levels.js)
+
+```js
+{
+  id: 'level-1',
+  name: 'First Gap',
+  grid: { cols: 5, rows: 9, originX: -2, originY: 8.5, cell: 1.0 },
+  tray: { straight: 3, corner: 2, hole: 1 },   // piece counts
+  gate: { cell: [2, 0], exit: 'S' },
+  fixedStart: [ /* segment list: gate to gapEntry port */ ],
+  gapEntry: { cell: [4, 4], port: 'N' },
+  gapExit: { cell: [2, 6], port: 'S' },
+  fixedEnd: [ /* segment list: gapExit port to catcher */ ],
+  catcher: { x: -1.95, y: 1.5 },
+  placeable: [[4, 4], [3, 4], [2, 4], [2, 5], [2, 6]],
+  stars: { three: 2.0, two: 2.6, one: 3.5 },   // seconds, run time
+}
+```
+
+Segments are `{ line: [[x1, y1], [x2, y2]] }` or
+`{ arc: { c: [x, y], r, a0, a1, ccw } }` (angles in degrees, y up).
+Validation checks continuity: fixedStart starts at the gate cell
+center and ends at the gapEntry port, fixedEnd starts at the gapExit
+port and ends at the catcher.
+
+## Placement interaction (Slice 2)
+
+- The tray at the bottom holds the level's starting pieces with
+  counts. Tap a tray piece to select it; tap the selected piece again
+  (or the ROTATE button) to rotate it 90 degrees. The icon rotates
+  with the selection.
+- Tap an empty placeable cell to place the selected piece there; it
+  snaps cleanly to the grid. Tap a placed piece to remove it (the
+  count goes back to the tray). CLEAR removes every placed piece.
+- The grid overlay outlines the placeable cells. Tapping the gate
+  drops a marble, as on the Practice board.
+- Placement is locked while a marble is rolling or falling.
+- A run that leaves the track free-falls ballistically (fixed-step,
+  same gravity) and fails when it leaves the board. A red marker
+  stays at the point where the marble left the track, so the player
+  can place a piece right there and run it again. Infinite free
+  retries: no cost, no penalty, attempts never counted.
+- Win: the marble reaches the catcher. The win card shows the run
+  time and the stars earned (from the level's thresholds) and offers
+  REPLAY (same layout, tweak and re-run) and NEXT (next level, or a
+  coming-soon card when there is none yet).
+
 ## Slice plan
 
-- **Slice 1 (this one):** core prototype. Fixed track, drop, roll, finish,
+- **Slice 1:** core prototype. Fixed track, drop, roll, finish,
   HUD, sounds, save, determinism. Nothing else.
 - **Slice 2:** placeable track pieces (the starting set: corners, straight
   tubes, hole piece) and levels, with the time-based star system.
+  Level 1: First Gap. Practice board kept as a mode tab.
 - **Slice 3:** more pieces and simple machines.
 - **Later:** launcher and other Rube Goldberg unlocks, marble skins, sound
   toggle, zen free-build mode.

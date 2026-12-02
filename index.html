@@ -3,40 +3,86 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="data:,">
 <title>Marble Run</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { height: 100%; overflow: hidden; background: #BFE6FF;
+  html, body { height: 100%; overflow: hidden; background: var(--c-sky);
     font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif; }
   #scene { position: fixed; inset: 0; display: block; touch-action: none; }
+  .hidden { display: none !important; }
   .hud { position: fixed; left: 0; right: 0; z-index: 10; pointer-events: none;
     display: flex; flex-direction: column; align-items: center; }
   #hud-top { top: max(10px, env(safe-area-inset-top)); }
-  #title-pill { background: #16213A; color: #FFFFFF; border-radius: 999px;
+  #title-pill { background: var(--c-ink); color: var(--c-white); border-radius: 999px;
     padding: 8px 18px 7px; font-size: 26px; font-weight: 900; letter-spacing: 1px;
     line-height: 1; box-shadow: 0 4px 0 rgba(22,33,58,0.35); display: flex; align-items: center; gap: 10px; }
-  #title-pill .dot { width: 14px; height: 14px; border-radius: 50%; background: #FF6B1A;
+  #title-pill .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c-accent);
     box-shadow: inset -2px -3px 0 rgba(0,0,0,0.25); }
-  #subtitle { margin-top: 6px; color: #16213A; background: rgba(255,255,255,0.85);
+  #subtitle { margin-top: 6px; color: var(--c-ink); background: rgba(255,255,255,0.85);
     border-radius: 999px; padding: 4px 12px; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
+  #mode-tabs { margin-top: 8px; display: flex; gap: 6px; pointer-events: auto; }
+  .tab-btn { background: rgba(255,255,255,0.85); color: var(--c-ink); border: none;
+    border-radius: 999px; padding: 6px 14px; font-family: inherit; font-size: 11px;
+    font-weight: 900; letter-spacing: 1px; cursor: pointer;
+    box-shadow: 0 2px 0 rgba(22,33,58,0.25); }
+  .tab-btn.active { background: var(--c-ink); color: var(--c-white); }
   #stats { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
-  .chip { background: rgba(22,33,58,0.88); color: #fff; border-radius: 999px;
+  .chip { background: rgba(22,33,58,0.88); color: var(--c-white); border-radius: 999px;
     padding: 6px 11px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px; white-space: nowrap; }
-  .chip b { color: #FFC93C; }
+  .chip b { color: var(--c-gold); }
   #reset-btn { position: fixed; top: max(10px, env(safe-area-inset-top)); right: 10px; z-index: 11;
-    background: rgba(255,255,255,0.92); color: #16213A; border: none; border-radius: 999px;
+    background: rgba(255,255,255,0.92); color: var(--c-ink); border: none; border-radius: 999px;
     padding: 8px 13px; font-family: inherit; font-size: 12px; font-weight: 900; letter-spacing: 1px;
     box-shadow: 0 3px 0 rgba(22,33,58,0.3); cursor: pointer; }
   #reset-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(22,33,58,0.3); }
-  #hud-bottom { bottom: max(16px, env(safe-area-inset-bottom)); }
-  #drop-btn { pointer-events: auto; background: #FF6B1A; color: #fff; border: none;
+  #hud-bottom { bottom: max(16px, env(safe-area-inset-bottom)); gap: 10px; }
+  #fail-toast { background: var(--c-fail); color: var(--c-white); border-radius: 999px;
+    padding: 7px 14px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px;
+    max-width: 92vw; text-align: center; box-shadow: 0 3px 0 rgba(0,0,0,0.25); }
+  #tray { pointer-events: auto; display: flex; gap: 8px; align-items: flex-end; }
+  .tray-btn { position: relative; width: 60px; height: 62px; border: none; border-radius: 16px;
+    background: rgba(255,255,255,0.94); color: var(--c-ink); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    box-shadow: 0 3px 0 rgba(22,33,58,0.3); font-family: inherit; padding: 4px 2px 3px; }
+  .tray-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(22,33,58,0.3); }
+  .tray-btn.selected { outline: 3px solid var(--c-accent); transform: translateY(-3px);
+    box-shadow: 0 6px 0 rgba(22,33,58,0.3); }
+  .tray-btn.empty { opacity: 0.35; pointer-events: none; }
+  .tray-btn.tray-tool { color: var(--c-ink); }
+  .tray-icon { width: 28px; height: 28px; display: block; transition: transform 0.15s ease; }
+  .tray-icon svg { width: 100%; height: 100%; display: block; }
+  .tray-label { font-size: 9px; font-weight: 900; letter-spacing: 0.5px; }
+  .tray-count { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px;
+    border-radius: 999px; background: var(--c-accent); color: var(--c-white);
+    font-size: 11px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+    padding: 0 5px; box-shadow: 0 2px 0 rgba(0,0,0,0.25); }
+  #drop-btn { pointer-events: auto; background: var(--c-accent); color: var(--c-white); border: none;
     border-radius: 22px; padding: 20px 0; width: min(78vw, 320px); font-family: inherit;
     font-size: 28px; font-weight: 900; letter-spacing: 3px; cursor: pointer;
-    box-shadow: 0 7px 0 #C24E00, 0 12px 18px rgba(0,0,0,0.25); }
-  #drop-btn:active { transform: translateY(5px); box-shadow: 0 2px 0 #C24E00, 0 4px 8px rgba(0,0,0,0.25); }
+    box-shadow: 0 7px 0 var(--c-accentDark), 0 12px 18px rgba(0,0,0,0.25); }
+  #drop-btn:active { transform: translateY(5px); box-shadow: 0 2px 0 var(--c-accentDark), 0 4px 8px rgba(0,0,0,0.25); }
   #drop-btn:disabled { background: #94A3B8; box-shadow: 0 7px 0 #64748B, 0 12px 18px rgba(0,0,0,0.2); }
-  #hint { margin-top: 10px; color: #16213A; background: rgba(255,255,255,0.75);
+  #hint { color: var(--c-ink); background: rgba(255,255,255,0.75);
     border-radius: 999px; padding: 4px 12px; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; }
+  .overlay { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center;
+    justify-content: center; background: rgba(22,33,58,0.45); }
+  .card { background: var(--c-white); border-radius: 24px; padding: 26px 24px 22px;
+    width: min(84vw, 320px); text-align: center; box-shadow: 0 12px 32px rgba(0,0,0,0.35); }
+  .card-title { color: var(--c-ink); font-size: 24px; font-weight: 900; letter-spacing: 1px; }
+  .card-time { color: var(--c-accent); font-size: 44px; font-weight: 900; line-height: 1.1; margin-top: 8px; }
+  .card-stars { color: var(--c-gold); font-size: 36px; letter-spacing: 4px; margin-top: 4px; }
+  .card-sub { color: var(--c-ink); font-size: 13px; font-weight: 700; margin-top: 8px; line-height: 1.4; }
+  .card-btns { display: flex; gap: 10px; margin-top: 18px; }
+  .card-btns button { flex: 1; border: none; border-radius: 16px; padding: 14px 0;
+    font-family: inherit; font-size: 16px; font-weight: 900; letter-spacing: 1px; cursor: pointer; }
+  #win-replay { background: rgba(22,33,58,0.12); color: var(--c-ink); }
+  #win-next { background: var(--c-accent); color: var(--c-white);
+    box-shadow: 0 4px 0 var(--c-accentDark); }
+  #win-next:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--c-accentDark); }
+  #error-overlay .card-title { color: var(--c-fail); }
+  #error-msg { color: var(--c-ink); font-size: 13px; font-weight: 700; margin-top: 10px;
+    line-height: 1.5; word-break: break-word; }
 </style>
 </head>
 <body>
@@ -44,642 +90,48 @@
 
 <div class="hud" id="hud-top">
   <div id="title-pill"><span class="dot"></span>MARBLE RUN</div>
-  <div id="subtitle">DROP IT. WATCH IT ROLL.</div>
+  <div id="subtitle">LEVEL 1 - FIRST GAP</div>
+  <div id="mode-tabs">
+    <button class="tab-btn active" id="tab-level">LEVEL 1</button>
+    <button class="tab-btn" id="tab-practice">PRACTICE</button>
+  </div>
   <div id="stats">
     <span class="chip">RUNS <b id="stat-runs">0</b></span>
     <span class="chip">SAVED <b id="stat-saved">0</b></span>
     <span class="chip">LAST <b id="stat-last">--</b></span>
     <span class="chip">BEST <b id="stat-best">--</b></span>
+    <span class="chip hidden" id="chip-stars"></span>
   </div>
 </div>
 <button id="reset-btn">RESET</button>
 
 <div class="hud" id="hud-bottom">
+  <div id="fail-toast" class="hidden"></div>
+  <div id="tray"></div>
   <button id="drop-btn">DROP</button>
-  <div id="hint">TAP DROP, OR TAP THE GATE</div>
+  <div id="hint">TAP A PIECE, TAP A CELL TO PLACE IT</div>
 </div>
 
-<script type="module">
-import * as THREE from './three.module.min.js';
+<div id="win-overlay" class="overlay hidden">
+  <div class="card">
+    <div class="card-title" id="win-title">LEVEL CLEAR!</div>
+    <div class="card-time" id="win-time"></div>
+    <div class="card-stars" id="win-stars"></div>
+    <div class="card-sub" id="win-sub"></div>
+    <div class="card-btns">
+      <button id="win-replay">REPLAY</button>
+      <button id="win-next">NEXT</button>
+    </div>
+  </div>
+</div>
 
-// ---------- save ----------
-const SAVE_KEY = 'marble-run-save-v1';
-let save = { runs: 0, saved: 0, bestMs: 0, lastMs: 0 };
-try {
-  const raw = localStorage.getItem(SAVE_KEY);
-  if (raw) { const p = JSON.parse(raw); if (p && typeof p === 'object') save = { ...save, ...p }; }
-} catch (e) { /* fresh save */ }
-function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
+<div id="error-overlay" class="overlay hidden">
+  <div class="card">
+    <div class="card-title">LOAD ERROR</div>
+    <div id="error-msg"></div>
+  </div>
+</div>
 
-// ---------- deterministic sim constants ----------
-// Hard rule: the sim runs at a fixed timestep, never variable dt. The same
-// layout always produces the same result. Run time is counted in sim steps,
-// so it is identical on every device and every frame rate.
-const FIXED_DT = 1 / 120;
-const G = 9.8, MU = 0.02;
-
-// Seeded PRNG (mulberry32) for anything visual that wants randomness.
-// Physics never uses it; color is the only per-drop random, and it never
-// affects the outcome.
-function mulberry32(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// ---------- renderer / scene ----------
-const canvas = document.getElementById('scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.NoToneMapping;
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xBFE6FF);
-
-const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
-const CAM_BASE = new THREE.Vector3(1.0, 4.8, 16.2); // slightly angled: see thickness and depth
-const CAM_LOOK = new THREE.Vector3(0, 4.2, 0);
-camera.position.copy(CAM_BASE);
-camera.lookAt(CAM_LOOK);
-
-const hemi = new THREE.HemisphereLight(0xFFFFFF, 0xFFE9C4, 1.05);
-scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xFFFFFF, 1.35);
-sun.position.set(5, 12, 8);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-sun.shadow.camera.left = -6; sun.shadow.camera.right = 6;
-sun.shadow.camera.top = 11; sun.shadow.camera.bottom = -3;
-sun.shadow.camera.near = 1; sun.shadow.camera.far = 40;
-sun.shadow.bias = -0.0005;
-scene.add(sun);
-
-function resize() {
-  const w = window.innerWidth, h = window.innerHeight;
-  // updateStyle must stay true: the canvas style pins the layout box to the
-  // viewport, or the canvas renders at buffer size (2x) and only the
-  // top-left quarter of the scene is visible.
-  renderer.setSize(w, h);
-  camera.aspect = w / h;
-  camera.updateProjectionMatrix();
-}
-window.addEventListener('resize', resize);
-resize();
-
-// ---------- track path: 2D plane, ONE fixed z ----------
-// Wall-mounted marble run / vertical pegboard. Every point has z = 0.
-// Ramps, corners, and a flat funnel, all in the XY plane.
-const CTRL = [
-  [0.00, 8.20],   // gate
-  [1.10, 7.40],
-  [1.90, 6.60],   // top slope
-  [2.00, 5.90],   // corner in (right U-turn)
-  [1.40, 5.30],
-  [0.20, 5.10],   // U-turn bottom, heading left
-  [-1.20, 4.60],
-  [-1.90, 4.00],  // mid slope
-  [-2.00, 3.30],  // corner in (left U-turn)
-  [-1.40, 2.80],
-  [-0.20, 2.60],  // heading right, funnel approach
-  [0.50, 2.20],   // flat funnel, left wall down
-  [1.00, 1.90],   // funnel neck (vertex)
-  [1.00, 1.20],   // exit drop
-  [0.90, 0.55],
-  [0.90, 0.42],   // catcher
-];
-const curve = new THREE.CatmullRomCurve3(CTRL.map(p => new THREE.Vector3(p[0], p[1], 0)), false, 'centripetal', 0.5);
-const N = 600;
-const pts = curve.getSpacedPoints(N);           // N+1 points, equal arc length
-const totalLen = curve.getLength();
-const DS = totalLen / N;
-const tangents = [];
-const normals = []; // in-plane normal: (t.y, -t.x, 0)
-for (let i = 0; i <= N; i++) {
-  const u = i / N;
-  const t = curve.getTangentAt(u).normalize();
-  tangents.push(t);
-  normals.push(new THREE.Vector3(t.y, -t.x, 0).normalize());
-}
-
-// ---------- board (pegboard) + frame + peg holes ----------
-const boardMat = new THREE.MeshStandardMaterial({ color: 0xFFF1CF, roughness: 1, flatShading: true });
-const board = new THREE.Mesh(new THREE.BoxGeometry(5.4, 10.3, 0.2), boardMat);
-board.position.set(0, 4.15, -0.25);
-board.receiveShadow = true;
-scene.add(board);
-const frame = new THREE.Mesh(new THREE.BoxGeometry(5.7, 10.6, 0.1),
-  new THREE.MeshStandardMaterial({ color: 0x16213A, roughness: 0.9, flatShading: true }));
-frame.position.set(0, 4.15, -0.38);
-scene.add(frame);
-// peg holes: small dark discs on the board face, skipping cells near the track
-{
-  const holeGeo = new THREE.CircleGeometry(0.035, 8);
-  const holeMat = new THREE.MeshBasicMaterial({ color: 0xC9B892 });
-  const cells = [];
-  for (let x = -2.5; x <= 2.51; x += 0.5) {
-    for (let y = -0.8; y <= 9.11; y += 0.5) {
-      let near = false;
-      for (let i = 0; i <= N; i += 10) {
-        const dx = pts[i].x - x, dy = pts[i].y - y;
-        if (dx * dx + dy * dy < 0.6 * 0.6) { near = true; break; }
-      }
-      if (!near) cells.push([x, y]);
-    }
-  }
-  const holes = new THREE.InstancedMesh(holeGeo, holeMat, cells.length);
-  const m4 = new THREE.Matrix4();
-  cells.forEach(([x, y], i) => { m4.makeTranslation(x, y, -0.14); holes.setMatrixAt(i, m4); });
-  scene.add(holes);
-}
-
-// ---------- track mesh: chunky flat road on the board ----------
-// Slab in the XY plane, half-width 0.31 along the in-plane normal,
-// thickness 0.3 in z (front face at z = +0.15). Rails on the front face
-// form a shallow groove the marble sits in.
-const TRACK_HW = 0.31, Z_HALF = 0.15, RAIL_IN = 0.20, RAIL_W = 0.07, RAIL_H = 0.15;
-const SECTIONS = [
-  { from: 0.00, to: 0.20, color: 0xFF7A29 }, // top slope: orange
-  { from: 0.20, to: 0.38, color: 0x12B5A5 }, // first corner: teal
-  { from: 0.38, to: 0.56, color: 0xFFC93C }, // mid slope: yellow
-  { from: 0.56, to: 0.72, color: 0x22C55E }, // second corner: green
-  { from: 0.72, to: 0.88, color: 0x8B5CF6 }, // flat funnel: purple
-  { from: 0.88, to: 1.01, color: 0xF97316 }, // exit: deep orange
-];
-function sectionColor(frac) {
-  for (const s of SECTIONS) if (frac >= s.from && frac < s.to) return new THREE.Color(s.color);
-  return new THREE.Color(0xF97316);
-}
-const posArr = [], colArr = [];
-function quad(a, b, c, d, color) {
-  posArr.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-  posArr.push(a.x, a.y, a.z, c.x, c.y, c.z, d.x, d.y, d.z);
-  for (let k = 0; k < 6; k++) colArr.push(color.r, color.g, color.b);
-}
-const ZP = new THREE.Vector3(0, 0, 1);
-for (let i = 0; i < N; i++) {
-  const frac = i / N;
-  const col = sectionColor(frac);
-  const colDark = col.clone().multiplyScalar(0.55);
-  const colUnder = col.clone().multiplyScalar(0.7);
-  const c0 = pts[i], c1 = pts[i + 1];
-  const n0 = normals[i], n1 = normals[i + 1];
-  const at = (c, n, s, z) => new THREE.Vector3(c.x + n.x * s, c.y + n.y * s, z);
-  // front face (z = +0.15), back face (z = -0.15)
-  quad(at(c0, n0, TRACK_HW, Z_HALF), at(c1, n1, TRACK_HW, Z_HALF), at(c1, n1, -TRACK_HW, Z_HALF), at(c0, n0, -TRACK_HW, Z_HALF), col);
-  quad(at(c0, n0, -TRACK_HW, -Z_HALF), at(c1, n1, -TRACK_HW, -Z_HALF), at(c1, n1, TRACK_HW, -Z_HALF), at(c0, n0, TRACK_HW, -Z_HALF), colUnder);
-  // side walls (outer edges, spanning z)
-  quad(at(c0, n0, TRACK_HW, -Z_HALF), at(c1, n1, TRACK_HW, -Z_HALF), at(c1, n1, TRACK_HW, Z_HALF), at(c0, n0, TRACK_HW, Z_HALF), colDark);
-  quad(at(c0, n0, -TRACK_HW, Z_HALF), at(c1, n1, -TRACK_HW, Z_HALF), at(c1, n1, -TRACK_HW, -Z_HALF), at(c0, n0, -TRACK_HW, -Z_HALF), colDark);
-  // rails: raised lips on the front face, groove between them holds the marble
-  for (const sgn of [1, -1]) {
-    const in0 = RAIL_IN * sgn, out0 = (RAIL_IN + RAIL_W) * sgn;
-    const rInB0 = at(c0, n0, in0, Z_HALF), rOutB0 = at(c0, n0, out0, Z_HALF);
-    const rInB1 = at(c1, n1, in0, Z_HALF), rOutB1 = at(c1, n1, out0, Z_HALF);
-    const rInT0 = at(c0, n0, in0, Z_HALF + RAIL_H), rOutT0 = at(c0, n0, out0, Z_HALF + RAIL_H);
-    const rInT1 = at(c1, n1, in0, Z_HALF + RAIL_H), rOutT1 = at(c1, n1, out0, Z_HALF + RAIL_H);
-    quad(rOutT0, rOutT1, rInT1, rInT0, colDark); // rail top
-    quad(rOutB0, rOutT0, rOutT1, rOutB1, colDark); // rail outer wall
-    quad(rInT0, rInB0, rInB1, rInT1, colDark); // rail inner wall
-  }
-}
-const trackGeo = new THREE.BufferGeometry();
-trackGeo.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
-trackGeo.setAttribute('color', new THREE.Float32BufferAttribute(colArr, 3));
-trackGeo.computeVertexNormals();
-const trackMat = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0 });
-const track = new THREE.Mesh(trackGeo, trackMat);
-track.castShadow = true; track.receiveShadow = true;
-scene.add(track);
-
-// ---------- flat funnel walls (planks flanking the V in the XY plane) ----------
-const plankMat = new THREE.MeshStandardMaterial({ color: 0xB45309, roughness: 0.85, flatShading: true });
-function plank(x1, y1, x2, y2, w) {
-  const dx = x2 - x1, dy = y2 - y1;
-  const len = Math.hypot(dx, dy);
-  const m = new THREE.Mesh(new THREE.BoxGeometry(len, w, 0.3), plankMat);
-  m.position.set((x1 + x2) / 2, (y1 + y2) / 2, 0);
-  m.rotation.z = Math.atan2(dy, dx);
-  m.castShadow = true; m.receiveShadow = true;
-  scene.add(m);
-}
-plank(-0.55, 3.00, 1.05, 1.85, 0.22); // left funnel wall
-plank(1.00, 1.90, 2.05, 2.95, 0.22);  // right funnel wall
-
-// ---------- drifting clouds (visible above the board) ----------
-const cloudMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 1, flatShading: true });
-const clouds = [];
-function makeCloud(x, y, z, s, speed) {
-  const g = new THREE.Group();
-  const parts = [[0, 0, 0, 1.0], [1.1, 0.15, 0, 0.75], [-1.05, 0.1, 0, 0.7], [0.4, 0.45, 0, 0.65]];
-  for (const [px, py, pz, r] of parts) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), cloudMat);
-    m.position.set(px, py, pz); m.scale.y = 0.6; g.add(m);
-  }
-  g.position.set(x, y, z); g.scale.setScalar(s);
-  scene.add(g); clouds.push({ g, baseX: x, speed });
-}
-makeCloud(-4.5, 10.2, -4, 0.9, 0.12);
-makeCloud(4.8, 11.0, -5, 1.1, 0.16);
-makeCloud(0.5, 11.8, -7, 0.8, 0.09);
-
-// ---------- start gate ----------
-// Two pegs sticking out of the board, bar across their tips in front of the
-// marble. The bar swings open around the track tangent on drop.
-const gateGroup = new THREE.Group();
-const g0 = pts[0], gT = tangents[0], gN = normals[0];
-const pegMat = new THREE.MeshStandardMaterial({ color: 0x16213A, roughness: 0.8, flatShading: true });
-for (const sgn of [1, -1]) {
-  const peg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.57), pegMat);
-  peg.position.set(g0.x + gN.x * 0.45 * sgn, g0.y + gN.y * 0.45 * sgn, 0.135);
-  peg.castShadow = true;
-  gateGroup.add(peg);
-}
-// pivot at the +N peg tip; local X runs across the track, local Z is the
-// track tangent (the swing axis), local Y points out of the board.
-const barPivot = new THREE.Group();
-barPivot.position.set(g0.x + gN.x * 0.45, g0.y + gN.y * 0.45, 0.42);
-{
-  const xAxis = gN.clone().multiplyScalar(-1).normalize();
-  const zAxis = gT.clone().normalize();
-  const yAxis = new THREE.Vector3().crossVectors(zAxis, xAxis).normalize();
-  const m = new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis);
-  barPivot.quaternion.setFromRotationMatrix(m);
-}
-const barGeo = new THREE.BoxGeometry(0.95, 0.08, 0.08);
-barGeo.translate(0.475, 0, 0); // extends from the pivot toward the other peg
-const bar = new THREE.Mesh(barGeo,
-  new THREE.MeshStandardMaterial({ color: 0xFF6B1A, roughness: 0.7, flatShading: true }));
-bar.castShadow = true;
-const barSwing = new THREE.Group(); // inner group: rotation.z swings the bar
-barSwing.add(bar);
-barPivot.add(barSwing);
-gateGroup.add(barPivot);
-scene.add(gateGroup);
-// checkered start strip on the road face: long side across the road
-const strip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.66, 0.02),
-  new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.8 }));
-strip.position.set(g0.x, g0.y, 0.16);
-strip.rotation.z = Math.atan2(gT.y, gT.x);
-scene.add(strip);
-
-// ---------- finish catcher ----------
-const catcher = new THREE.Group();
-const bowlMat = new THREE.MeshStandardMaterial({ color: 0x22C55E, roughness: 0.8, flatShading: true, side: THREE.DoubleSide });
-const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.4, 0.34, 12, 1, true), bowlMat);
-bowl.position.y = 0.17;
-const bowlBottom = new THREE.Mesh(new THREE.CircleGeometry(0.4, 12),
-  new THREE.MeshStandardMaterial({ color: 0x16A34A, roughness: 0.9 }));
-bowlBottom.rotation.x = -Math.PI / 2; bowlBottom.position.y = 0.01;
-const rim = new THREE.Mesh(new THREE.TorusGeometry(0.52, 0.05, 8, 16),
-  new THREE.MeshStandardMaterial({ color: 0xFACC15, roughness: 0.7, flatShading: true }));
-rim.rotation.x = Math.PI / 2; rim.position.y = 0.34;
-bowl.castShadow = rim.castShadow = true;
-catcher.add(bowl, bowlBottom, rim);
-const endP = pts[N];
-catcher.position.set(endP.x, 0.02, 0.15);
-scene.add(catcher);
-// glow ring on the board around the catcher, pulses on finish
-const glowRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 24),
-  new THREE.MeshBasicMaterial({ color: 0xFACC15, transparent: true, opacity: 0.0, side: THREE.DoubleSide }));
-glowRing.position.set(endP.x, 0.42, 0.16);
-scene.add(glowRing);
-
-// ---------- marble ----------
-// Sphere in the groove (center z = +0.15, front face of the road), with a
-// white dot and ring so the rolling spin is visible.
-const MARBLE_R = 0.22;
-const MARBLE_Z = 0.15;
-const PALETTE = [0xEF4444, 0x3B82F6, 0xF59E0B, 0x10B981, 0xA855F7, 0xEC4899, 0x06B6D4, 0xF97316];
-const marbleGroup = new THREE.Group();
-const marbleMat = new THREE.MeshStandardMaterial({ color: PALETTE[0], roughness: 0.25, metalness: 0.05 });
-const marbleBall = new THREE.Mesh(new THREE.SphereGeometry(MARBLE_R, 24, 18), marbleMat);
-marbleBall.castShadow = true;
-marbleGroup.add(marbleBall);
-const dotMat = new THREE.MeshBasicMaterial({ color: 0xFFFFFF });
-const dot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), dotMat);
-dot.position.set(0.14, 0.1, 0.12);
-marbleGroup.add(dot);
-const ring = new THREE.Mesh(new THREE.TorusGeometry(MARBLE_R - 0.005, 0.02, 8, 24), dotMat);
-marbleGroup.add(ring);
-marbleGroup.visible = false;
-scene.add(marbleGroup);
-const marbleQuat = new THREE.Quaternion();
-
-// ---------- particles (seeded: same run, same burst) ----------
-const PARTICLES = 30;
-const particleGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
-const particles = [];
-for (let i = 0; i < PARTICLES; i++) {
-  const m = new THREE.Mesh(particleGeo, new THREE.MeshBasicMaterial({ color: 0xFFFFFF, transparent: true, opacity: 0 }));
-  m.visible = false;
-  scene.add(m);
-  particles.push({ mesh: m, vel: new THREE.Vector3(), life: 0, spin: new THREE.Vector3() });
-}
-function burst(origin, seed) {
-  const rnd = mulberry32(seed);
-  for (const p of particles) {
-    p.mesh.visible = true;
-    p.mesh.position.copy(origin);
-    p.mesh.material.color.setHex(PALETTE[Math.floor(rnd() * PALETTE.length)]);
-    p.mesh.material.opacity = 1;
-    p.mesh.scale.setScalar(1);
-    const a = rnd() * Math.PI * 2;
-    const up = 1.5 + rnd() * 2.5;
-    const out = 0.8 + rnd() * 1.8;
-    p.vel.set(Math.cos(a) * out, up, Math.sin(a) * out);
-    p.spin.set(rnd() * 8, rnd() * 8, rnd() * 8);
-    p.life = 0.9;
-  }
-}
-
-// ---------- audio (all synthesized, no files) ----------
-let audioCtx = null, humGain = null, humFilter = null;
-function ensureAudio() {
-  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return; }
-  try {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    const len = audioCtx.sampleRate * 1;
-    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-    const src = audioCtx.createBufferSource();
-    src.buffer = buf; src.loop = true;
-    humFilter = audioCtx.createBiquadFilter();
-    humFilter.type = 'bandpass'; humFilter.frequency.value = 320; humFilter.Q.value = 0.8;
-    humGain = audioCtx.createGain(); humGain.gain.value = 0;
-    src.connect(humFilter); humFilter.connect(humGain); humGain.connect(audioCtx.destination);
-    src.start();
-  } catch (e) { audioCtx = null; }
-}
-function setHum(speed) {
-  if (!audioCtx || !humGain) return;
-  const g = THREE.MathUtils.clamp(speed / 14, 0, 1) * 0.05;
-  humGain.gain.setTargetAtTime(g, audioCtx.currentTime, 0.08);
-  humFilter.frequency.setTargetAtTime(220 + speed * 55, audioCtx.currentTime, 0.1);
-}
-function tick() {
-  if (!audioCtx) return;
-  const t = audioCtx.currentTime;
-  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-  o.type = 'square'; o.frequency.value = 1350;
-  g.gain.setValueAtTime(0.045, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
-  o.connect(g); g.connect(audioCtx.destination);
-  o.start(t); o.stop(t + 0.04);
-}
-function chime() {
-  if (!audioCtx) return;
-  const t = audioCtx.currentTime;
-  [659.25, 987.77].forEach((f, i) => {
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = 'sine'; o.frequency.value = f;
-    const start = t + i * 0.09;
-    g.gain.setValueAtTime(0.0001, start);
-    g.gain.exponentialRampToValueAtTime(0.22, start + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, start + 0.55);
-    o.connect(g); g.connect(audioCtx.destination);
-    o.start(start); o.stop(start + 0.6);
-  });
-}
-function haptic(ms) {
-  try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
-}
-
-// ---------- HUD ----------
-const elRuns = document.getElementById('stat-runs');
-const elSaved = document.getElementById('stat-saved');
-const elLast = document.getElementById('stat-last');
-const elBest = document.getElementById('stat-best');
-const dropBtn = document.getElementById('drop-btn');
-const resetBtn = document.getElementById('reset-btn');
-function fmt(ms) { return (ms / 1000).toFixed(1) + 's'; }
-function refreshHud() {
-  elRuns.textContent = save.runs;
-  elSaved.textContent = save.saved;
-  elLast.textContent = save.lastMs ? fmt(save.lastMs) : '--';
-  elBest.textContent = save.bestMs ? fmt(save.bestMs) : '--';
-}
-refreshHud();
-
-// ---------- deterministic simulation ----------
-// The whole run is a pure function of the fixed-step loop: same layout,
-// same step count, same time, every device, every frame rate.
-function posAt(s) {
-  const i = THREE.MathUtils.clamp(Math.floor(s / DS), 0, N - 1);
-  const f = (s - i * DS) / DS;
-  return {
-    p: pts[i].clone().lerp(pts[i + 1], f),
-    t: tangents[i].clone().lerp(tangents[i + 1], f).normalize(),
-  };
-}
-function simStep(st) {
-  const a = posAt(st.s);
-  const b = posAt(Math.min(st.s + 0.15, totalLen));
-  const dhds = (b.p.y - a.p.y) / 0.15; // negative when descending
-  const accel = G * (-dhds) - MU * G;  // accelerate downhill, bleed uphill, rolling friction
-  st.v = Math.max(0.12, st.v + accel * FIXED_DT);
-  st.s += st.v * FIXED_DT;
-  st.steps += 1;
-  return st.s >= totalLen;
-}
-// Headless reference run: pure sim, no rendering. Used by tests to prove
-// determinism (two calls must agree exactly) and by the live loop's timing.
-function runSim() {
-  const st = { s: 0, v: 0.6, steps: 0 };
-  let guard = 0;
-  while (!simStep(st) && guard++ < 20000) { /* fixed steps only */ }
-  return { steps: st.steps, ms: st.steps * FIXED_DT * 1000, endS: st.s };
-}
-
-// ---------- run state ----------
-let state = 'idle'; // idle | rolling | finished
-let sim = { s: 0, v: 0.6, steps: 0 };
-let startStep = 0, nextJoint = 1, simTime = 0, shakeT = 0, squashT = 0;
-let acc = 0;
-const clock = new THREE.Clock();
-
-function drop() {
-  if (state === 'rolling') return;
-  ensureAudio();
-  // Random color per drop. Color never affects the outcome.
-  marbleMat.color.setHex(PALETTE[Math.floor(Math.random() * PALETTE.length)]);
-  sim = { s: 0, v: 0.6, steps: 0 };
-  startStep = 0;
-  state = 'rolling';
-  nextJoint = 1;
-  marbleGroup.visible = true;
-  marbleGroup.scale.setScalar(1);
-  const start = posAt(0);
-  marbleGroup.position.set(start.p.x, start.p.y, MARBLE_Z);
-  marbleQuat.identity();
-  marbleGroup.quaternion.copy(marbleQuat);
-  dropBtn.disabled = true;
-  dropBtn.textContent = 'ROLLING';
-}
-
-function finish() {
-  state = 'finished';
-  const ms = sim.steps * FIXED_DT * 1000; // deterministic: counted in sim steps
-  save.runs += 1; save.saved += 1; save.lastMs = ms;
-  if (!save.bestMs || ms < save.bestMs) save.bestMs = ms;
-  persist(); refreshHud();
-  chime(); haptic(40);
-  burst(marbleGroup.position.clone(), (save.runs * 2654435761) >>> 0);
-  shakeT = 0.35; squashT = 0.18;
-  setHum(0);
-  dropBtn.disabled = false;
-  dropBtn.textContent = 'DROP AGAIN';
-  setTimeout(() => { if (state === 'finished') { state = 'idle'; dropBtn.textContent = 'DROP'; } }, 2500);
-}
-
-dropBtn.addEventListener('click', drop);
-resetBtn.addEventListener('click', () => {
-  save = { runs: 0, saved: 0, bestMs: 0, lastMs: 0 };
-  persist(); refreshHud();
-  dropBtn.textContent = 'DROP';
-});
-// tap the gate to drop
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
-canvas.addEventListener('pointerdown', (e) => {
-  if (state === 'rolling') return;
-  const r = canvas.getBoundingClientRect();
-  pointer.x = ((e.clientX - r.left) / r.width) * 2 - 1;
-  pointer.y = -((e.clientY - r.top) / r.height) * 2 + 1;
-  raycaster.setFromCamera(pointer, camera);
-  const hits = raycaster.intersectObjects(gateGroup.children, true);
-  if (hits.length) drop();
-});
-
-// deterministic wobble for the finish camera shake (no Math.random)
-function detNoise(t) {
-  const x = Math.sin(t * 12.9898) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-// ---------- animate: fixed-step sim, variable render ----------
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.1);
-
-  // fixed-step accumulator: the sim never sees variable dt
-  acc += dt;
-  let stepped = false;
-  while (acc >= FIXED_DT) {
-    acc -= FIXED_DT;
-    simTime += FIXED_DT;
-    if (state === 'rolling') {
-      stepped = true;
-      const prevS = sim.s;
-      const done = simStep(sim);
-      // joint ticks every 1.0 unit of arc
-      if (sim.s >= nextJoint) { if (sim.v > 0.6) tick(); nextJoint += 1; }
-      // rolling spin: axis is perpendicular to travel on the board face
-      const p = posAt(sim.s);
-      const axis = new THREE.Vector3().crossVectors(ZP, p.t).normalize();
-      const dq = new THREE.Quaternion().setFromAxisAngle(axis, (sim.v / MARBLE_R) * FIXED_DT);
-      marbleQuat.premultiply(dq);
-      marbleGroup.quaternion.copy(marbleQuat);
-      if (done) {
-        sim.s = totalLen;
-        const end = posAt(totalLen);
-        marbleGroup.position.set(end.p.x, end.p.y, MARBLE_Z);
-        finish();
-      } else {
-        marbleGroup.position.set(p.p.x, p.p.y, MARBLE_Z);
-        setHum(sim.v);
-        dropBtn.textContent = 'ROLLING ' + (sim.steps * FIXED_DT).toFixed(1) + 's';
-      }
-    }
-  }
-  void stepped;
-
-  // clouds drift on sim time (deterministic, frame-rate independent)
-  for (const c of clouds) {
-    c.g.position.x = c.baseX + c.speed * simTime;
-    if (c.g.position.x > 9) { c.baseX -= 18; c.g.position.x = c.baseX + c.speed * simTime; }
-  }
-
-  // gate bar swing: opens fast on drop, holds, settles back over ~1s
-  if (state === 'rolling' || state === 'finished') {
-    const barT = sim.steps * FIXED_DT;
-    if (barT < 1.0) {
-      const rise = Math.min(barT / 0.25, 1);
-      const fall = barT > 0.6 ? Math.max(0, 1 - (barT - 0.6) / 0.4) : 1;
-      barSwing.rotation.z = 1.9 * rise * fall;
-    } else {
-      barSwing.rotation.z = 0;
-    }
-  } else {
-    barSwing.rotation.z = 0;
-  }
-
-  // squash on finish
-  if (squashT > 0) {
-    squashT -= dt;
-    const k = Math.max(0, squashT / 0.18);
-    marbleGroup.scale.set(1 + 0.25 * k, 1 - 0.3 * k, 1 + 0.25 * k);
-    if (squashT <= 0) marbleGroup.scale.setScalar(1);
-  }
-
-  // particles
-  for (const p of particles) {
-    if (!p.mesh.visible) continue;
-    p.life -= dt;
-    if (p.life <= 0) { p.mesh.visible = false; continue; }
-    p.vel.y -= 6.5 * dt;
-    p.mesh.position.addScaledVector(p.vel, dt);
-    p.mesh.rotation.x += p.spin.x * dt;
-    p.mesh.rotation.y += p.spin.y * dt;
-    p.mesh.material.opacity = Math.min(1, p.life / 0.4);
-  }
-
-  // finish glow pulse (driven by sim time)
-  if (state === 'finished') {
-    glowRing.material.opacity = 0.55 * Math.max(0, 1 - (simTime % 1));
-  } else {
-    glowRing.material.opacity = 0;
-  }
-
-  // camera shake on finish (deterministic noise)
-  if (shakeT > 0) {
-    shakeT -= dt;
-    const k = shakeT / 0.35;
-    camera.position.set(
-      CAM_BASE.x + (detNoise(simTime * 91.7) - 0.5) * 0.09 * k,
-      CAM_BASE.y + (detNoise(simTime * 47.3) - 0.5) * 0.09 * k,
-      CAM_BASE.z
-    );
-  } else {
-    camera.position.copy(CAM_BASE);
-  }
-  camera.lookAt(CAM_LOOK);
-
-  renderer.render(scene, camera);
-}
-animate();
-
-// ---------- test hooks ----------
-window.__marbleRun = {
-  get state() { return state; },
-  get runs() { return save.runs; },
-  get saved() { return save.saved; },
-  get bestMs() { return save.bestMs; },
-  get lastMs() { return save.lastMs; },
-  get totalLen() { return totalLen; },
-  get sPos() { return sim.s; },
-  get steps() { return sim.steps; },
-  drop,
-  runSim,
-  debug: { camera, track, marbleGroup, scene, gateGroup, catcher, board, renderer },
-};
-</script>
+<script type="module" src="./game.js"></script>
 </body>
 </html>
