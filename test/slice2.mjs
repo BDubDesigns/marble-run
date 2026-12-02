@@ -154,12 +154,13 @@ try {
   const win2 = await mr(`__marbleRun.lastWin`);
   check('second live run is identical', win2 && win2.ms === win1.ms, (win2 && win2.ms) + 'ms vs ' + win1.ms + 'ms');
 
-  // 7. NEXT with no level 2: coming-soon card, then PRACTICE.
-  await page.click('#win-next');
-  const soonTitle = await mr(`document.getElementById('win-title').textContent`);
-  check('NEXT shows coming-soon', soonTitle === 'LEVEL 2 IS ON THE WAY', soonTitle);
-  await page.click('#win-next');
-  check('coming-soon PRACTICE switches mode', (await mr(`__marbleRun.mode`)) === 'practice');
+  // 7. REPLAY closes the overlay; the Practice tab switches mode.
+  // (NEXT to Level 2 is covered by the Slice 3 test.)
+  await page.click('#win-replay');
+  check('replay closes the overlay',
+    await mr(`document.getElementById('win-overlay').classList.contains('hidden')`));
+  await page.click('#tab-practice');
+  check('practice tab switches mode', (await mr(`__marbleRun.mode`)) === 'practice');
 
   // 8. Practice mode: fixed track, tray hidden, ~2.1s run.
   check('tray hidden in practice',

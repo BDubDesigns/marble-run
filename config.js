@@ -245,5 +245,43 @@ export const HOLE = {
   dropRadius: 0.15, // tight turn radius where the marble drops through
 };
 
+// ---------- bumper ----------
+// A straight-through piece with a boost pad at its center. When the
+// marble crosses the pad the sim adds a fixed speed boost along its
+// travel direction. The boost never slows the marble: if the marble
+// is already faster than the cap, its speed is left alone.
+export const BUMPER = {
+  boost: 4.0, // speed added at the pad
+  maxSpeed: 18, // boost never raises speed above this (natural runs peak ~16)
+  stripeLength: 0.38, // white pad stripes across the road (fit the groove)
+  stripeWidth: 0.07,
+  stripeGap: 0.12, // stripes sit this far either side of the pad center
+  stripeZ: 0.165, // just above the slab face
+  stripeDepth: 0.02,
+};
+
+// ---------- spinner ----------
+// A quarter-turn piece (same geometry as a corner) with a paddle that
+// rotates at a fixed speed. When the marble crosses the paddle pivot
+// it is boosted: a base boost always applies, plus a phase bonus when
+// the paddle is aligned with the marble's travel direction at contact.
+// The paddle angle is a function of RUN time (time since the drop),
+// never global time: the same layout always gives the same paddle
+// phase at contact, so live runs agree with the headless sim exactly.
+// When idle the paddle rests at angle0.
+export const SPINNER = {
+  angle0: 0, // paddle angle at the moment of the drop (radians)
+  angularSpeed: 2.4, // radians per second, fixed rotation
+  baseBoost: 0.8, // always applied on contact
+  phaseBoost: 1.6, // extra when the paddle is aligned with travel
+  maxSpeed: 18, // boost never raises speed above this (natural runs peak ~16)
+  paddleLength: 0.85, // bar length across the cell
+  paddleWidth: 0.14,
+  paddleDepth: 0.08,
+  paddleZ: 0.32, // sweeps just above the rails
+  hubRadius: 0.11,
+  hubDepth: 0.12,
+};
+
 // ---------- save ----------
 export const SAVE_KEY = 'marble-run-save-v1';

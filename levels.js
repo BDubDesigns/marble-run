@@ -98,6 +98,52 @@ export const LEVELS = [
     // Level 1 is a teaching level, so 3 stars is generous on purpose.
     stars: { three: 2.0, two: 2.6, one: 3.5 },
   },
+  {
+    id: 'level-2',
+    name: 'Double Trouble',
+    grid: { cols: 5, rows: 9, originX: -2, originY: 8.5, cell: 1.0 },
+    // Tray counts: the gap needs two turns and a speed boost, and the
+    // tray has no corner or hole, so the spinner is the only turning
+    // piece available and the bumper is the only way to go faster.
+    // The intended solution uses 4 straights, the bumper, and both
+    // spinners; the fifth straight is slack, so the player can also
+    // build the line without the bumper (slower) or put the bumper on
+    // the final drop instead of the row.
+    tray: { straight: 5, bumper: 1, spinner: 2 },
+    gate: { cell: [2, 0], exit: 'S' },
+    // Fixed track from the gate to the gap. Gate at (0, 8.5), down the
+    // left side this time, ending at the top edge of (0, 4).
+    fixedStart: [
+      { line: [[0, 8.5], [0, 7.5]] },
+      { arc: { c: [-0.5, 7.5], r: 0.5, a0: 0, a1: 270, ccw: false } },
+      { line: [[-0.5, 7.0], [-1.5, 7.0]] },
+      { arc: { c: [-1.5, 6.5], r: 0.5, a0: 90, a1: 180, ccw: true } },
+      { line: [[-2, 6.5], [-2, 5.0]] },
+    ],
+    gapEntry: { cell: [0, 4], port: 'N' },
+    gapExit: { cell: [4, 6], port: 'S' },
+    // Fixed track from the gap exit to the catcher. Down out of (4, 6),
+    // a corner left, across, into the bowl at (-1.95, 1.5).
+    fixedEnd: [
+      { arc: { c: [1.5, 2.0], r: 0.5, a0: 0, a1: 270, ccw: false } },
+      { line: [[1.5, 1.5], [-1.5, 1.5]] },
+      { line: [[-1.5, 1.5], [-1.95, 1.5]] },
+    ],
+    catcher: { x: -1.95, y: 1.5 },
+    // Cells the player may fill. The intended solution: (0,4) spinner
+    // N->E, (1,4) straight, (2,4) bumper, (3,4) straight, (4,4)
+    // spinner W->S, (4,5) straight, (4,6) straight. The spinner is
+    // required: no corner is in the tray. The bumper is the 3-star
+    // line: without it the run is noticeably slower.
+    placeable: [[0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [4, 5], [4, 6]],
+    // Star thresholds in seconds (run time, gate to catcher).
+    // Measured with runSim: bumper-early 1.79s, intended (bumper
+    // mid-row) 1.82s, bumper-late 1.84s, bumper on the first drop
+    // 1.88s, bumper on the second drop 1.90s, no-bumper 1.97s.
+    // Any bumper placement earns 3 stars; the no-bumper line earns 2.
+    // A touch tighter than Level 1.
+    stars: { three: 1.95, two: 2.1, one: 2.8 },
+  },
 ];
 
 // ---------- validation: bad data fails loudly ----------

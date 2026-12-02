@@ -11,7 +11,7 @@
 // posAt/tangentAt are O(1) index lookups. The marble is a point `s`
 // along the path with a speed `v`; simStep advances it one fixed step.
 
-import { SIM } from './config.js';
+import { BUMPER, SIM, SPINNER } from './config.js';
 import {
   PIECE_DEFS, pieceExit, expandSegments, resample, sampleCatmullRom,
   cellCenter, portPoint, neighborCell, cellKey, OPPOSITE,
@@ -42,6 +42,7 @@ export function makePath(points) {
     totalLen,
     ds,
     count: sampled.length,
+    events: [], // machine contact points, filled in by buildLevelPath
     posAt(s) {
       const i = Math.min(Math.floor(s / ds), n - 1);
       const f = (s - i * ds) / ds;
@@ -71,15 +72,31 @@ export function buildPracticePath(board) {
 // ---------- level path: the chain walk ----------
 // Builds the full run path for a level from the fixed start, the
 // player's placed pieces, and the fixed end. Returns:
-//   { path, complete, fallPoint, fallTangent }
+//   { path, complete, fallPoint, fallTangent, events }
 // `layout` is a Map from "col,row" to { type, rot }.
 // complete is true only if the chain reaches the gapExit port, in
 // which case the path ends at the catcher. Otherwise the path ends
 // where the marble would leave the track, and fallPoint/fallTangent
 // say where and in which direction (for the ballistic fall).
+// `events` are machine contact points (bumper pads, spinner pivots)
+// at their arc-length position along the path, in chain order, so the
+// sim can apply the boost when the marble crosses them. The position
+// is the piece's midpoint by raw arc length; resampling preserves arc
+// length to within a chord error of ~0.01, so the event fires at the
+// piece's center for practical purposes, and deterministically.
+
+function polylineLen(points) {
+  let len = 0;
+  for (let i = 1; i < points.length; i++) {
+    len += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+  }
+  return len;
+}
 
 export function buildLevelPath(level, layout) {
   const points = expandSegments(level.fixedStart);
+  let arcLen = polylineLen(points);
+  const events = [];
   let cell = level.gapEntry.cell.slice();
   let entry = level.gapEntry.port;
   const visited = new Set();
@@ -95,7 +112,12 @@ export function buildLevelPath(level, layout) {
     const [cx, cy] = cellCenter(level, cell[0], cell[1]);
     const segs = PIECE_DEFS[piece.type].path(cx, cy, level.grid.cell, piece.rot, entry);
     const piecePts = expandSegments(segs);
+    const pieceLen = polylineLen(piecePts);
+    if (piece.type === 'bumper' || piece.type === 'spinner') {
+      events.push({ s: arcLen + pieceLen / 2, type: piece.type, cell: cell.slice() });
+    }
     points.push(...piecePts.slice(1));
+    arcLen += pieceLen;
     const exit = pieceExit(piece.type, piece.rot, entry);
     if (exit === null) break; // piece has no port facing the entry
     if (key === cellKey(level.gapExit.cell) && exit === level.gapExit.port) {
@@ -109,20 +131,47 @@ export function buildLevelPath(level, layout) {
     entry = OPPOSITE[exit];
   }
   const path = makePath(points);
+  path.events = events;
   const fallPoint = path.posAt(path.totalLen);
   const fallTangent = path.tangentAt(path.totalLen);
-  return { path, complete, fallPoint, fallTangent, entries };
+  return { path, complete, fallPoint, fallTangent, entries, events };
 }
 
 // ---------- fixed-step sim ----------
 
 export function createRun() {
-  return { s: 0, v: SIM.startSpeed, steps: 0 };
+  return { s: 0, v: SIM.startSpeed, steps: 0, eventIdx: 0 };
+}
+
+// A boost never slows the marble: it raises speed toward the cap,
+// and leaves a marble already above the cap alone.
+function applyBoost(run, boost, maxSpeed) {
+  run.v = Math.max(run.v, Math.min(run.v + boost, maxSpeed));
+}
+
+// Apply a machine event when the marble crosses it. The spinner's
+// paddle angle is a function of RUN time (steps since the drop), so
+// the same layout always gives the same paddle phase at contact and
+// live runs agree with the headless sim exactly.
+function applyEvent(path, run, event) {
+  if (event.type === 'bumper') {
+    applyBoost(run, BUMPER.boost, BUMPER.maxSpeed);
+  } else if (event.type === 'spinner') {
+    const t = run.steps * SIM.fixedDt;
+    const theta = SPINNER.angle0 + SPINNER.angularSpeed * t;
+    const tan = path.tangentAt(event.s);
+    const phi = Math.atan2(tan[1], tan[0]);
+    // The paddle is a bar, symmetric under a half turn: alignment is
+    // the absolute cosine of the angle between paddle and travel.
+    const align = Math.abs(Math.cos(theta - phi));
+    applyBoost(run, SPINNER.baseBoost + SPINNER.phaseBoost * align, SPINNER.maxSpeed);
+  }
 }
 
 // Advance one fixed step. Returns true when the marble reached the
 // end of the path. The slope ahead sets the acceleration: downhill
 // speeds up, uphill bleeds speed, rolling friction always drags.
+// Machine events the marble crossed this step apply their boost.
 export function simStep(path, run) {
   const a = path.posAt(run.s);
   const b = path.posAt(Math.min(run.s + SIM.slopeLookahead, path.totalLen));
@@ -131,6 +180,11 @@ export function simStep(path, run) {
   run.v = Math.max(SIM.minSpeed, run.v + accel * SIM.fixedDt);
   run.s += run.v * SIM.fixedDt;
   run.steps += 1;
+  const events = path.events || [];
+  while (run.eventIdx < events.length && events[run.eventIdx].s <= run.s) {
+    applyEvent(path, run, events[run.eventIdx]);
+    run.eventIdx += 1;
+  }
   return run.s >= path.totalLen;
 }
 

@@ -80,6 +80,18 @@
   #win-next { background: var(--c-accent); color: var(--c-white);
     box-shadow: 0 4px 0 var(--c-accentDark); }
   #win-next:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--c-accentDark); }
+  #levels-close { background: var(--c-accent); color: var(--c-white);
+    box-shadow: 0 4px 0 var(--c-accentDark); }
+  #levels-close:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--c-accentDark); }
+  #levels-list { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .level-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    width: 100%; border: none; border-radius: 12px; padding: 12px 14px;
+    background: rgba(22,33,58,0.08); color: var(--c-ink); cursor: pointer;
+    font-family: inherit; font-size: 14px; font-weight: 900; letter-spacing: 0.5px;
+    text-align: left; }
+  .level-row:active { transform: translateY(2px); }
+  .level-row.locked { opacity: 0.55; cursor: default; }
+  .level-row .level-sub { font-size: 11px; font-weight: 700; color: var(--c-accent); letter-spacing: 0.5px; }
   #error-overlay .card-title { color: var(--c-fail); }
   #error-msg { color: var(--c-ink); font-size: 13px; font-weight: 700; margin-top: 10px;
     line-height: 1.5; word-break: break-word; }
@@ -94,6 +106,7 @@
   <div id="mode-tabs">
     <button class="tab-btn active" id="tab-level">LEVEL 1</button>
     <button class="tab-btn" id="tab-practice">PRACTICE</button>
+    <button class="tab-btn" id="tab-levels">LEVELS</button>
   </div>
   <div id="stats">
     <span class="chip">RUNS <b id="stat-runs">0</b></span>
@@ -121,6 +134,16 @@
     <div class="card-btns">
       <button id="win-replay">REPLAY</button>
       <button id="win-next">NEXT</button>
+    </div>
+  </div>
+</div>
+
+<div id="levels-overlay" class="overlay hidden">
+  <div class="card">
+    <div class="card-title">LEVELS</div>
+    <div id="levels-list"></div>
+    <div class="card-btns">
+      <button id="levels-close">CLOSE</button>
     </div>
   </div>
 </div>

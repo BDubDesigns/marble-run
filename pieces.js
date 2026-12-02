@@ -236,6 +236,49 @@ export const PIECE_DEFS = {
       ];
     },
   },
+  bumper: {
+    name: 'Bumper',
+    color: PALETTE.pink,
+    // Straight through, like a straight tube, but with a boost pad at
+    // the center: the sim adds BUMPER.boost when the marble crosses it.
+    // Default rotation 0 (N-S, vertical) is the most useful: the marble
+    // usually travels downward.
+    rotations: [{ ports: ['N', 'S'] }, { ports: ['E', 'W'] }],
+    path(cx, cy, cell, rot, entry) {
+      const H = cell / 2;
+      let segs;
+      if (rot === 0) segs = [{ line: [[cx, cy + H], [cx, cy - H]] }];
+      else segs = [{ line: [[cx - H, cy], [cx + H, cy]] }];
+      // Canonical direction is N->S / W->E; reverse if entered the other way.
+      const first = rot === 0 ? 'N' : 'W';
+      return entry === first ? segs : reverseSegments(segs);
+    },
+  },
+  spinner: {
+    name: 'Spinner',
+    color: PALETTE.blue,
+    // Quarter-turn, same geometry as a corner, with a paddle rotating
+    // at SPINNER.angularSpeed. When the marble crosses the pivot the
+    // sim boosts it (base + phase-aligned bonus, see sim.js). Default
+    // rotation 0 (N-E) is the most useful: a downward marble turning
+    // east, the board's usual left-to-right flow.
+    rotations: [
+      { ports: ['N', 'E'] },
+      { ports: ['E', 'S'] },
+      { ports: ['S', 'W'] },
+      { ports: ['W', 'N'] },
+    ],
+    path(cx, cy, cell, rot, entry) {
+      const H = cell / 2;
+      let segs;
+      if (rot === 0) segs = [{ arc: { c: [cx + H, cy + H], r: H, a0: 180, a1: 270, ccw: true } }];
+      else if (rot === 1) segs = [{ arc: { c: [cx + H, cy - H], r: H, a0: 90, a1: 180, ccw: true } }];
+      else if (rot === 2) segs = [{ arc: { c: [cx - H, cy - H], r: H, a0: 0, a1: 90, ccw: true } }];
+      else segs = [{ arc: { c: [cx - H, cy + H], r: H, a0: 270, a1: 0, ccw: true } }];
+      const first = ['N', 'E', 'S', 'W'][rot];
+      return entry === first ? segs : reverseSegments(segs);
+    },
+  },
 };
 
 export function pieceExit(type, rot, entry) {

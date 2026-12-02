@@ -9,8 +9,8 @@
 
 import * as THREE from './three.module.min.js';
 import {
-  applyPalette, CAMERA, FALL, FEEL, GATE, GRID, MARBLE, PALETTE,
-  PARTICLES, PLANK, SAVE_KEY, SIM, TRACK,
+  applyPalette, BUMPER, CAMERA, FALL, FEEL, GATE, GRID, MARBLE, PALETTE,
+  PARTICLES, PLANK, SAVE_KEY, SIM, SPINNER, TRACK,
 } from './config.js';
 import { LEVELS, PRACTICE_BOARD, validateAllLevels } from './levels.js';
 import {
@@ -103,6 +103,7 @@ let gateBar = null; // barSwing group of the current gate
 let glowRing = null; // glow ring of the current catcher
 let gatePoint = null; // [x, y] of the current gate (tap to drop)
 let catcherPoint = null; // [x, y] of the current catcher
+let spinnerPaddles = []; // rotating paddle groups of placed spinners
 
 // ---------- board builders ----------
 
@@ -116,11 +117,36 @@ function levelInfo() {
   };
 }
 
+// ---------- unlocks ----------
+// A level unlocks when the previous level is cleared. The unlock is
+// derived from the clear record in the save (no separate flag): the
+// clear persists in localStorage, so the unlock persists with it.
+// Level 2 (and the bumper and spinner in its tray) unlock on clearing
+// Level 1.
+function isLevelUnlocked(i) {
+  return i === 0 || !!save.levels[LEVELS[i - 1].id];
+}
+
+function levelList() {
+  return LEVELS.map((l, i) => {
+    const best = save.levels[l.id];
+    return {
+      index: i,
+      name: 'Level ' + (i + 1) + ' - ' + l.name,
+      unlocked: isLevelUnlocked(i),
+      bestMs: best ? best.bestMs : 0,
+      stars: best ? best.stars : 0,
+      lockHint: i === 0 ? '' : 'CLEAR LEVEL ' + i + ' TO UNLOCK',
+    };
+  });
+}
+
 function buildPracticeBoard() {
   clearGroup(boardGroup);
   // The practice board has no placed pieces: clear the piece group
   // or the level's pieces stay visible over the practice track.
   clearGroup(pieceGroup);
+  spinnerPaddles = [];
   boardGroup.add(pieceGroup);
   const spline = sampleCatmullRom(PRACTICE_BOARD.controlPoints, 600);
   const colors = spline.map((_, i) => sectionColor(PRACTICE_BOARD, i / (spline.length - 1)));
@@ -175,6 +201,7 @@ function buildLevelBoard() {
 // chain never reaches uses its first port as the default.
 function rebuildLevelPieces() {
   clearGroup(pieceGroup);
+  spinnerPaddles = [];
   const built = buildLevelPath(level, layout);
   for (const [key, piece] of layout) {
     const [col, row] = key.split(',').map(Number);
@@ -185,6 +212,8 @@ function rebuildLevelPieces() {
     const meshPts = resample(pts, TRACK.meshStep);
     pieceGroup.add(slabMesh(meshPts, meshPts.map(() => def.color)));
     if (piece.type === 'hole') addHoleDecor(pieceGroup, cx, cy);
+    if (piece.type === 'bumper') addBumperDecor(pieceGroup, cx, cy, piece.rot);
+    if (piece.type === 'spinner') addSpinnerPaddle(pieceGroup, cx, cy);
   }
   currentPath = built.path;
   currentComplete = built.complete;
@@ -204,6 +233,46 @@ function addHoleDecor(group, cx, cy) {
     new THREE.MeshBasicMaterial({ color: PALETTE.ink }));
   disc.position.set(cx, cy, -0.13);
   group.add(disc);
+}
+
+// Bumper dressing: two white stripes across the road at the boost
+// pad, marking where the marble gets its kick. The stripe group
+// rotates with the piece so the stripes stay across the road.
+function addBumperDecor(group, cx, cy, rot) {
+  const g = new THREE.Group();
+  g.position.set(cx, cy, BUMPER.stripeZ);
+  g.rotation.z = rot * Math.PI / 2;
+  const mat = new THREE.MeshBasicMaterial({ color: PALETTE.white });
+  for (const off of [-BUMPER.stripeGap, BUMPER.stripeGap]) {
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(BUMPER.stripeLength, BUMPER.stripeWidth, BUMPER.stripeDepth), mat);
+    stripe.position.set(0, off, 0);
+    g.add(stripe);
+  }
+  group.add(g);
+}
+
+// Spinner paddle: a bar across the cell on a hub, sweeping just above
+// the rails. The group is tracked in spinnerPaddles so animate() can
+// rotate it with the run clock (see the determinism note in config.js).
+function addSpinnerPaddle(group, cx, cy) {
+  const g = new THREE.Group();
+  g.position.set(cx, cy, SPINNER.paddleZ);
+  const bar = new THREE.Mesh(
+    new THREE.BoxGeometry(SPINNER.paddleLength, SPINNER.paddleWidth, SPINNER.paddleDepth),
+    // White on the blue slab, so the sweeping paddle reads clearly
+    // against the piece it sits on.
+    new THREE.MeshStandardMaterial({ color: PALETTE.white, roughness: 0.7, flatShading: true }));
+  bar.castShadow = true;
+  g.add(bar);
+  const hub = new THREE.Mesh(
+    new THREE.CylinderGeometry(SPINNER.hubRadius, SPINNER.hubRadius, SPINNER.hubDepth, 12),
+    new THREE.MeshStandardMaterial({ color: PALETTE.ink, roughness: 0.8, flatShading: true }));
+  hub.rotation.x = Math.PI / 2;
+  g.add(hub);
+  g.rotation.z = SPINNER.angle0;
+  group.add(g);
+  spinnerPaddles.push(g);
 }
 
 // ---------- level loading and mode ----------
@@ -478,6 +547,15 @@ function animate() {
   // Clouds drift on sim time (deterministic, frame-rate independent).
   driftClouds(clouds, simTime);
 
+  // Spinner paddles: angle follows RUN time (steps since the drop),
+  // never global time, so the paddle phase at contact is the same for
+  // every drop of the same layout (the sim event uses the same clock).
+  // Idle: paddles rest at angle0, so a drop never snaps the paddle.
+  const paddleTime = runState === 'idle' ? 0 : run.steps * SIM.fixedDt;
+  for (const p of spinnerPaddles) {
+    p.rotation.z = SPINNER.angle0 + SPINNER.angularSpeed * paddleTime;
+  }
+
   // Gate bar swing: opens fast on drop, holds, settles back.
   if (gateBar && (runState === 'rolling' || runState === 'finished')) {
     const barT = run.steps * SIM.fixedDt;
@@ -543,9 +621,12 @@ const ui = createUI({
   onReplay: () => { runState = 'idle'; ui.setDrop('DROP', false); },
   onNext: () => {
     if (levelIndex + 1 < LEVELS.length) loadLevel(levelIndex + 1);
-    else ui.showComingSoon();
+    else ui.showComingSoon(LEVELS.length + 1);
   },
   onPractice: () => setMode('practice'),
+  onLevels: () => ui.showLevels(levelList(), (i) => {
+    if (isLevelUnlocked(i)) { ui.hideLevels(); loadLevel(i); }
+  }),
 });
 
 // ---------- boot ----------
@@ -572,6 +653,9 @@ window.__marbleRun = {
   get lastWin() { return lastWin ? { ...lastWin } : null; },
   get lastFall() { return lastFall ? { ...lastFall } : null; },
   get levelId() { return level.id; },
+  get levelCount() { return LEVELS.length; },
+  get unlockedLevels() { return LEVELS.map((l, i) => ({ id: l.id, unlocked: isLevelUnlocked(i) })); },
+  get levelList() { return levelList(); },
   drop,
   setMode,
   loadLevel,

@@ -48,8 +48,36 @@ identical on every device.
 
 - **Starting pieces:** corners, straight tubes, and a piece with a hole
   in it.
-- **Unlocks:** new pieces unlock by beating certain levels.
+- **Unlocks:** new pieces unlock by beating certain levels. Clearing
+  Level 1 unlocks Level 2 and its two new pieces (below). The unlock is
+  derived from the clear record in the save, never a separate flag: the
+  clear persists in localStorage, so the unlock persists with it.
+- **Bumper (Slice 3):** a straight-through piece with a boost pad at its
+  center. When the marble crosses the pad the sim adds a fixed speed
+  boost along its travel direction (BUMPER.boost, capped at
+  BUMPER.maxSpeed). A boost never slows the marble: a marble already
+  above the cap keeps its speed. The pad is marked with two white
+  stripes across the road.
+- **Spinner (Slice 3):** a quarter-turn piece (same geometry as a corner)
+  with a paddle rotating at a fixed speed (SPINNER.angularSpeed). When
+  the marble crosses the paddle pivot it is boosted: a base boost always
+  applies, plus a phase bonus when the paddle is aligned with the
+  marble's travel direction at contact. The paddle angle is a function
+  of RUN time (time since the drop), never global time: the same layout
+  always gives the same paddle phase at contact, so live runs agree
+  with the headless sim exactly. When idle the paddle rests at angle0,
+  so a drop never snaps it.
 - **Later unlocks:** cooler Rube Goldberg pieces like a launcher.
+
+## Machine events (Slice 3)
+
+The sim path carries events: contact points (bumper pads, spinner
+pivots) at their arc-length position along the path, in chain order.
+`buildLevelPath` records them at each machine piece's midpoint.
+`simStep` applies an event's boost when the marble crosses it. Events
+are part of the deterministic sim: same layout, same events, same
+result. `runSim` uses the same `simStep`, so headless timing and live
+timing agree.
 
 ## The track (Slice 1)
 
@@ -114,7 +142,9 @@ Module map:
 - `sim.js` — the deterministic sim. Pure math, no THREE, no DOM. Only
   ever sees a list of [x, y] points: the chain walk (fixed start +
   placed pieces + fixed end), the fixed-step stepper, the headless
-  reference run, the ballistic fall, and star scoring.
+  reference run, the ballistic fall, and star scoring. Machine events
+  (bumper pads, spinner pivots) ride on the path as arc positions and
+  are applied by the stepper when the marble crosses them.
 - `render.js` — the Three.js scene: renderer, board, slab geometry,
   gate, catcher, planks, grid overlay, marble, particles, clouds.
   Knows nothing about levels or the sim except through the points and
@@ -122,10 +152,13 @@ Module map:
 - `audio.js` — all synthesized sounds and haptics.
 - `ui.js` — the DOM layer: HUD, mode tabs, tray, overlays, toasts.
   Knows nothing about the sim or the scene; game.js calls its methods
-  and it calls back through handlers.
+  and it calls back through handlers. Includes the level select
+  overlay: one row per level, locked rows showing the lock state.
 - `game.js` — the orchestrator: state machine, layout, save,
   animation loop, pointer handling. Wires the modules together and
-  never hardcodes a level, a piece, or a tuning number.
+  never hardcodes a level, a piece, or a tuning number. Owns the unlock
+  rule (a level unlocks when the previous one is cleared, derived from
+  the save) and the spinner paddle animation (angle follows run time).
 - `index.html` — markup and stylesheet only, plus the module script
   tag. The stylesheet reads the palette through CSS variables
   (`--c-sky`, `--c-ink`, ...), never its own color literals.
@@ -177,6 +210,26 @@ port and ends at the catcher.
   REPLAY (same layout, tweak and re-run) and NEXT (next level, or a
   coming-soon card when there is none yet).
 
+## Levels and unlocks (Slice 3)
+
+- **Level select.** The LEVELS tab opens a level list: one row per
+  level, showing its best time and stars when cleared. A level that is
+  not unlocked yet shows a locked state with what clears it, and cannot
+  be tapped.
+- **Unlock rule.** Level 1 is always open. Each later level unlocks
+  when the previous level is cleared. Clearing Level 1 unlocks Level 2
+  and its two new pieces (bumper, spinner), which appear in Level 2's
+  tray. The unlock is derived from the clear record, never stored
+  separately.
+- **Level 2: Double Trouble.** The fixed track goes down the left side
+  this time. The gap needs two turns and a speed boost, and the tray
+  has no corner or hole, so the spinner is the only turning piece
+  available and the bumper is the fast line. Intended solution: (0,4)
+  spinner, (1,4) straight, (2,4) bumper, (3,4) straight, (4,4)
+  spinner, (4,5) straight, (4,6) straight. Measured with runSim:
+  bumper-early 1.79s, intended 1.82s, bumper-late 1.84s, no-bumper
+  1.97s. Any bumper placement earns 3 stars; the no-bumper line earns 2.
+
 ## Slice plan
 
 - **Slice 1:** core prototype. Fixed track, drop, roll, finish,
@@ -184,7 +237,9 @@ port and ends at the catcher.
 - **Slice 2:** placeable track pieces (the starting set: corners, straight
   tubes, hole piece) and levels, with the time-based star system.
   Level 1: First Gap. Practice board kept as a mode tab.
-- **Slice 3:** more pieces and simple machines.
+- **Slice 3:** Level 2 (Double Trouble) plus two new pieces, bumper and
+  spinner, with the first unlock (Level 1 clear unlocks Level 2) and a
+  level select showing the locked state.
 - **Later:** launcher and other Rube Goldberg unlocks, marble skins, sound
   toggle, zen free-build mode.
 
